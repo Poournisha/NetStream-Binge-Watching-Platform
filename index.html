@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetStream - Your Ultimate Streaming Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+        
+        /* Custom animations */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        
+        /* Image fade-in effect */
+        .image-fade-in {
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+        
+        .image-fade-in.loaded {
+            opacity: 1;
+        }
+        
+        /* Hover effects */
+        .content-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .content-card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+        }
+        
+        /* Hero section overlay */
+        .hero-overlay {
+            background: linear-gradient(to right, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.4) 60%, rgba(0, 0, 0, 0) 100%);
+        }
+        
+        /* Loading skeleton */
+        /* Modal styles */
+        #movie-modal, #trailer-modal {
+            transition: opacity 0.3s ease;
+        }
+        
+        .skeleton {
+            background-color: #2d3748;
+            background-image: linear-gradient(90deg, #2d3748, #4a5568, #2d3748);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% {
+                background-position: -200% 0;
+            }
+            100% {
+                background-position: 200% 0;
+            }
+        }
+        
+        /* Add to list button animation */
+        .added-to-list {
+            background-color: #10b981 !important;
+        }
+        
+        .added-to-list i:before {
+            content: "\f00c" !important;
+        }
+        
+        /* Active filter styles */
+        .active-filter {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.5);
+        }
+        
+        .active-language {
+            background-color: #4F46E5 !important;
+        }
+        
+        /* Image container styles */
+        .image-container {
+            background-color: #1f2937;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .image-container::before {
+            content: "";
+            display: block;
+            padding-top: 150%; /* 2:3 aspect ratio */
+        }
+        
+        .image-container img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        /* Video container for trailers */
+        .video-container {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 aspect ratio */
+            height: 0;
+            overflow: hidden;
+        }
+        
+        .video-container iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        /* Search results highlight */
+        .search-highlight {
+            background-color: rgba(239, 68, 68, 0.3);
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="bg-black text-white font-sans">
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full z-50 transition-all duration-300 bg-gradient-to-b from-black to-transparent">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center">
+                <a href="#" class="text-red-600 font-bold text-3xl mr-10">NetSTREAM</a>
+                <div class="hidden md:flex space-x-6">
+                    <a href="#" class="hover:text-gray-300">Home</a>
+                    <a href="#" class="hover:text-gray-300">TV Shows</a>
+                    <a href="#" class="hover:text-gray-300">Movies</a>
+                    <a href="#" class="hover:text-gray-300">New & Popular</a>
+                    <a href="#my-list" class="hover:text-gray-300">My List</a>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="relative">
+                    <button id="search-btn" class="hover:text-gray-300">
+                        <i class="fas fa-search text-xl"></i>
+                    </button>
+                    <div id="search-bar" class="hidden absolute right-0 mt-2 w-64 bg-black bg-opacity-90 p-2 rounded">
+                        <input type="text" id="search-input" placeholder="Titles, people, genres" class="w-full bg-gray-800 px-3 py-1 rounded text-white">
+                        <div id="search-results" class="mt-2 bg-gray-800 rounded max-h-60 overflow-y-auto hidden">
+                            <!-- Search results will be displayed here -->
+                        </div>
+                    </div>
+                </div>
+                <div class="hidden md:block">
+                    <div class="dropdown relative">
+                        <button class="flex items-center space-x-1 hover:text-gray-300">
+                            <span>Browse</span>
+                            <i class="fas fa-caret-down"></i>
+                        </button>
+                        <div class="dropdown-menu hidden absolute right-0 mt-2 w-48 bg-black bg-opacity-90 rounded shadow-lg py-1">
+                            <a href="#" class="block px-4 py-2 hover:bg-gray-800">Home</a>
+                            <a href="#" class="block px-4 py-2 hover:bg-gray-800">TV Shows</a>
+                            <a href="#" class="block px-4 py-2 hover:bg-gray-800">Movies</a>
+                            <a href="#" class="block px-4 py-2 hover:bg-gray-800">New Releases</a>
+                            <a href="#my-list" class="block px-4 py-2 hover:bg-gray-800">My List</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="relative">
+                    <button class="flex items-center space-x-2">
+                        <span class="text-2xl">👤</span>
+                        <i class="fas fa-caret-down"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+    
+    <!-- Hero Section -->
+    <section class="relative h-screen flex items-center">
+        <div class="absolute inset-0 hero-overlay z-10"></div>
+        <div class="container mx-auto px-4 relative z-20">
+            <div class="flex flex-col md:flex-row items-center">
+                <div class="w-full md:w-1/2 mb-8 md:mb-0">
+                    <div class="image-container rounded-lg shadow-2xl">
+                        <img src="img.jpg" 
+                             alt="Stranger Things" 
+                             class="image-fade-in loaded"
+                             onerror="this.src='https://via.placeholder.com/800x1200?text=Stranger+Things'">
+                    </div>
+                </div>
+                <div class="w-full md:w-1/2 md:pl-12">
+                    <h1 class="text-4xl md:text-6xl font-bold mb-4">Stranger Things</h1>
+                    <p class="text-lg md:text-xl mb-6">When a young boy vanishes, a small town uncovers a mystery involving secret experiments, terrifying supernatural forces and one strange little girl.</p>
+                    <div class="flex flex-wrap gap-4">
+                        <button class="bg-white text-black px-6 py-3 rounded flex items-center hover:bg-opacity-80" onclick="playTrailer('dQw4w9WgXcQ')">
+                            <i class="fas fa-play mr-2"></i> Play
+                        </button>
+                        <button class="bg-gray-600 bg-opacity-70 px-6 py-3 rounded flex items-center hover:bg-opacity-50" onclick="showMovieModal({id: 1, title: 'Stranger Things', image: 'https://image.tmdb.org/t/p/original/8Vt6mWEReuy4Of61eNJ51L1UR1i.jpg', type: 'TV Show', description: 'When a young boy vanishes, a small town uncovers a mystery involving secret experiments, terrifying supernatural forces and one strange little girl.', trailer: 'dQw4w9WgXcQ'})">
+                            <i class="fas fa-info-circle mr-2"></i> More Info
+                        </button>
+                        <button class="bg-gray-700 px-6 py-3 rounded flex items-center hover:bg-gray-600" onclick="toggleMyList(1)">
+                            <i class="fas fa-plus mr-2"></i> My List
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- Content Sections -->
+    <div class="container mx-auto px-4 py-12 mt-8">
+        <!-- My List Section -->
+        <section id="my-list" class="mb-12">
+            <h2 class="text-xl md:text-2xl font-bold mb-4">My List</h2>
+            <div class="relative">
+                <div class="flex space-x-4 overflow-x-auto pb-4 scrollbar-hide">
+                    <div id="my-list-content" class="flex space-x-4">
+                        <div class="flex-none w-48 h-72 bg-gray-800 rounded-lg flex items-center justify-center">
+                            <p class="text-gray-400">Your list is empty</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- Trending Now -->
+        <section class="mb-12">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl md:text-2xl font-bold">Trending Now</h2>
+                <button id="clear-filters" class="hidden px-3 py-1 bg-red-600 rounded-full text-sm hover:bg-red-700">Clear Filters</button>
+            </div>
+            <div class="relative">
+                <div class="flex space-x-4 overflow-x-auto pb-4 scrollbar-hide">
+                    <!-- Content cards will be loaded here -->
+                    <div id="trending-content" class="flex space-x-4">
+                        <!-- Loading skeleton -->
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- Popular on NetStream -->
+        <section class="mb-12">
+            <h2 class="text-xl md:text-2xl font-bold mb-4">Popular on NetStream</h2>
+            <div class="relative">
+                <div class="flex space-x-4 overflow-x-auto pb-4 scrollbar-hide">
+                    <div id="popular-content" class="flex space-x-4">
+                        <!-- Loading skeleton -->
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- Continue Watching -->
+        <section class="mb-12">
+            <h2 class="text-xl md:text-2xl font-bold mb-4">Continue Watching</h2>
+            <div class="relative">
+                <div class="flex space-x-4 overflow-x-auto pb-4 scrollbar-hide">
+                    <div id="continue-content" class="flex space-x-4">
+                        <!-- Loading skeleton -->
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- Genres -->
+        <section class="mb-12">
+            <h2 class="text-xl md:text-2xl font-bold mb-4">Browse by Genre</h2>
+            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                <a href="#" class="genre-card bg-red-600 hover:bg-red-700 rounded-lg p-4 text-center transition" data-genre="Action">
+                    <i class="fas fa-bolt text-2xl mb-2"></i>
+                    <h3>Action</h3>
+                </a>
+                <a href="#" class="genre-card bg-blue-600 hover:bg-blue-700 rounded-lg p-4 text-center transition" data-genre="Comedy">
+                    <i class="fas fa-laugh-beam text-2xl mb-2"></i>
+                    <h3>Comedy</h3>
+                </a>
+                <a href="#" class="genre-card bg-green-600 hover:bg-green-700 rounded-lg p-4 text-center transition" data-genre="Romance">
+                    <i class="fas fa-heart text-2xl mb-2"></i>
+                    <h3>Romance</h3>
+                </a>
+                <a href="#" class="genre-card bg-purple-600 hover:bg-purple-700 rounded-lg p-4 text-center transition" data-genre="Horror">
+                    <i class="fas fa-ghost text-2xl mb-2"></i>
+                    <h3>Horror</h3>
+                </a>
+                <a href="#" class="genre-card bg-yellow-600 hover:bg-yellow-700 rounded-lg p-4 text-center transition" data-genre="Sci-Fi">
+                    <i class="fas fa-rocket text-2xl mb-2"></i>
+                    <h3>Sci-Fi</h3>
+                </a>
+                <a href="#" class="genre-card bg-indigo-600 hover:bg-indigo-700 rounded-lg p-4 text-center transition" data-genre="Fantasy">
+                    <i class="fas fa-mask text-2xl mb-2"></i>
+                    <h3>Fantasy</h3>
+                </a>
+            </div>
+        </section>
+        
+        <!-- Languages -->
+        <section class="mb-12">
+            <h2 class="text-xl md:text-2xl font-bold mb-4">Browse by Language</h2>
+            <div class="flex flex-wrap gap-4">
+                <a href="#" class="language-tag px-4 py-2 bg-gray-800 rounded-full hover:bg-gray-700" data-language="English">English</a>
+                <a href="#" class="language-tag px-4 py-2 bg-gray-800 rounded-full hover:bg-gray-700" data-language="Hindi">Hindi</a>
+                <a href="#" class="language-tag px-4 py-2 bg-gray-800 rounded-full hover:bg-gray-700" data-language="Spanish">Spanish</a>
+                <a href="#" class="language-tag px-4 py-2 bg-gray-800 rounded-full hover:bg-gray-700" data-language="French">French</a>
+                <a href="#" class="language-tag px-4 py-2 bg-gray-800 rounded-full hover:bg-gray-700" data-language="German">German</a>
+                <a href="#" class="language-tag px-4 py-2 bg-gray-800 rounded-full hover:bg-gray-700" data-language="Japanese">Japanese</a>
+                <a href="#" class="language-tag px-4 py-2 bg-gray-800 rounded-full hover:bg-gray-700" data-language="Korean">Korean</a>
+                <a href="#" class="language-tag px-4 py-2 bg-gray-800 rounded-full hover:bg-gray-700" data-language="Chinese">Chinese</a>
+            </div>
+        </section>
+        
+        <!-- New Releases -->
+        <section class="mb-12">
+            <h2 class="text-xl md:text-2xl font-bold mb-4">New Releases</h2>
+            <div class="relative">
+                <div class="flex space-x-4 overflow-x-auto pb-4 scrollbar-hide">
+                    <div id="new-content" class="flex space-x-4">
+                        <!-- Loading skeleton -->
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                        <div class="flex-none w-48 h-72 skeleton rounded"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+    
+    <!-- Footer -->
+    <footer class="bg-black bg-opacity-90 py-12">
+        <div class="container mx-auto px-4">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
+                <div>
+                    <h3 class="text-lg font-semibold mb-4">Company</h3>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-400 hover:text-white">About Us</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white">Jobs</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white">Contact</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold mb-4">Help</h3>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-400 hover:text-white">FAQ</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white">Account</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white">Terms of Use</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold mb-4">Features</h3>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-400 hover:text-white">4K Ultra HD</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white">HDR</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white">Dolby Atmos</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold mb-4">Follow Us</h3>
+                    <div class="flex space-x-4">
+                        <a href="#" class="text-gray-400 hover:text-white"><i class="fab fa-facebook-f text-xl"></i></a>
+                        <a href="#" class="text-gray-400 hover:text-white"><i class="fab fa-twitter text-xl"></i></a>
+                        <a href="#" class="text-gray-400 hover:text-white"><i class="fab fa-instagram text-xl"></i></a>
+                        <a href="#" class="text-gray-400 hover:text-white"><i class="fab fa-youtube text-xl"></i></a>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-8 pt-8 border-t border-gray-800">
+                <p class="text-gray-400 text-sm">© 2023 NetStream. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+    
+    <!-- Movie Details Modal -->
+    <div id="movie-modal" class="fixed inset-0 z-50 hidden bg-black bg-opacity-90 overflow-y-auto">
+        <div class="container mx-auto px-4 py-12 relative">
+            <button id="close-modal" class="absolute top-4 right-4 text-white text-4xl hover:text-gray-300">&times;</button>
+            
+            <div class="flex flex-col md:flex-row gap-8">
+                <div class="w-full md:w-1/3">
+                    <div class="image-container rounded-lg shadow-xl">
+                        <img id="modal-poster" src="" alt="" class="image-fade-in">
+                    </div>
+                </div>
+                
+                <div class="w-full md:w-2/3 text-white">
+                    <h2 id="modal-title" class="text-3xl md:text-5xl font-bold mb-4"></h2>
+                    <p id="modal-type" class="text-lg text-gray-300 mb-4"></p>
+                    <p id="modal-description" class="text-lg mb-6"></p>
+                    
+                    <div class="flex flex-wrap gap-4 mb-6" id="modal-genres">
+                        <!-- Genres will be added here dynamically -->
+                    </div>
+                    
+                    <div class="flex gap-4">
+                        <button id="modal-play-btn" class="bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-lg flex items-center">
+                            <i class="fas fa-play mr-2"></i> Play Trailer
+                        </button>
+                        <button id="modal-add-to-list" class="bg-gray-700 hover:bg-gray-600 text-white px-6 py-3 rounded-lg flex items-center">
+                            <i class="fas fa-plus mr-2"></i> My List
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Trailer Modal -->
+    <div id="trailer-modal" class="fixed inset-0 z-50 hidden bg-black bg-opacity-90">
+        <div class="container mx-auto px-4 py-12 relative h-full flex flex-col">
+            <button id="close-trailer-modal" class="absolute top-4 right-4 text-white text-4xl hover:text-gray-300 z-10">&times;</button>
+            
+            <div class="flex-grow flex items-center justify-center">
+                <div class="w-full max-w-4xl">
+                    <h2 id="trailer-title" class="text-2xl md:text-3xl font-bold mb-4 text-center"></h2>
+                    <div class="video-container rounded-lg overflow-hidden">
+                        <iframe id="trailer-frame" src="" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Mock data for content with descriptions and trailers
+        const trendingContent = [
+            { 
+                id: 1, 
+                title: "The Witcher", 
+                image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcScTcHXCvqTdE7KbnTZ9fjPICTzKLLqmImL3Q&s", 
+                type: "TV Show",
+                description: "Geralt of Rivia, a mutated monster-hunter for hire, journeys toward his destiny in a turbulent world where people often prove more wicked than beasts.",
+                genres: ["Action", "Adventure", "Fantasy"],
+                language: "English",
+                trailer: "ndl1t4Tcm5c"
+            },
+            { 
+                id: 2, 
+                title: "Dune", 
+                image: "https://image.tmdb.org/t/p/w500/d5NXSklXo0qyIYkgV94XAgMIckC.jpg", 
+                type: "Movie",
+                description: "Paul Atreides leads nomadic tribes in a revolt against the galactic emperor and his father's evil nemesis when they assassinate his father and free their desert world from the emperor's rule.",
+                genres: ["Sci-Fi", "Adventure"],
+                language: "English",
+                trailer: "8g18jFHCLXk"
+            },
+            { 
+                id: 3, 
+                title: "Squid Game", 
+                image: "https://image.tmdb.org/t/p/w500/dDlEmu3EZ0Pgg93K2SVNLCjCSvE.jpg", 
+                type: "TV Show",
+                description: "Hundreds of cash-strapped players accept a strange invitation to compete in children's games. Inside, a tempting prize awaits — with deadly high stakes.",
+                genres: ["Thriller", "Horror"],
+                language: "Korean",
+                trailer: "oHxA5KyjY60"
+            },
+            { 
+                id: 4, 
+                title: "No Time to Die", 
+                image: "https://image.tmdb.org/t/p/w500/iUgygt3fscRoKWCV1d0C7FbM9TP.jpg", 
+                type: "Movie",
+                description: "James Bond has left active service. His peace is short-lived when Felix Leiter, an old friend from the CIA, turns up asking for help, leading Bond onto the trail of a mysterious villain armed with dangerous new technology.",
+                genres: ["Action", "Adventure"],
+                language: "English",
+                trailer: "vw2FOYjCz38"
+            },
+            { 
+                id: 5, 
+                title: "Money Heist", 
+                image: "https://image.tmdb.org/t/p/w500/reEMJA1uzscCbkpeRJeTT2bjqUp.jpg", 
+                type: "TV Show",
+                description: "To carry out the biggest heist in history, a mysterious man called The Professor recruits a band of eight robbers who have a single characteristic: none of them has anything to lose.",
+                genres: ["Crime", "Drama"],
+                language: "Spanish",
+                trailer: "6E2b6i7sQlQ"
+            },
+            { 
+                id: 6, 
+                title: "The Batman", 
+                image: "https://image.tmdb.org/t/p/w500/74xTEgt7R36Fpooo50r9T25onhq.jpg", 
+                type: "Movie",
+                description: "When a sadistic serial killer begins murdering key political figures in Gotham, Batman is forced to investigate the city's hidden corruption and question his family's involvement.",
+                genres: ["Action", "Crime"],
+                language: "English",
+                trailer: "mqqft2x_Aa4"
+            }
+        ];
+        const popularContent = [
+            { 
+                id: 7, 
+                title: "Loki", 
+                image: "https://image.tmdb.org/t/p/w500/kEl2t3OhXc3Zb9FBh1AuYzRTgZp.jpg", 
+                type: "TV Show",
+                description: "After stealing the Tesseract during the events of 'Avengers: Endgame,' an alternate version of Loki is brought to the mysterious Time Variance Authority, a bureaucratic organization that exists outside of time and space and monitors the timeline.",
+                genres: ["Action", "Fantasy"],
+                language: "English",
+                trailer: "nW948Va-l10"
+            },
+            { 
+                id: 8, 
+                title: "Shang-Chi", 
+                image: "https://image.tmdb.org/t/p/w500/1BIoJGKbXjdFDAqUEiA2VHqkK1Z.jpg", 
+                type: "Movie",
+                description: "Shang-Chi must confront the past he thought he left behind when he is drawn into the web of the mysterious Ten Rings organization.",
+                genres: ["Action", "Fantasy"],
+                language: "English",
+                trailer: "8YjFbMbfX24"
+            },
+            { 
+                id: 9, 
+                title: "Arcane", 
+                image: "https://image.tmdb.org/t/p/w500/fqldf2t8ztc9aiwn3k6mlX3tvRT.jpg", 
+                type: "TV Show",
+                description: "Set in utopian Piltover and the oppressed underground of Zaun, the story follows the origins of two iconic League champions-and the power that will tear them apart.",
+                genres: ["Animation", "Fantasy"],
+                language: "English",
+                trailer: "f0fK1e7x24Q"
+            },
+            { 
+                id: 10, 
+                title: "Eternals", 
+                image: "https://image.tmdb.org/t/p/w500/bcCBq9N1EMo3daNIjWJ8kYvrQm6.jpg", 
+                type: "Movie",
+                description: "The Eternals, a race of immortal beings with superhuman powers, have been living secretly among humans for thousands of years. Now, an unexpected tragedy forces them out of the shadows to reunite against mankind's most ancient enemy, the Deviants.",
+                genres: ["Action", "Fantasy"],
+                language: "English",
+                trailer: "x_me3jSjBh0"
+            },
+            { 
+                id: 11, 
+                title: "The Queen's Gambit", 
+                image: "https://image.tmdb.org/t/p/w500/zU0htwkhNvBQdVSIKB9s6hgVeFK.jpg", 
+                type: "TV Show",
+                description: "Orphaned at the tender age of nine, prodigious introvert Beth Harmon discovers and masters the game of chess in 1960s USA. But child stardom comes at a price.",
+                genres: ["Drama"],
+                language: "English",
+                trailer: "CDrieqwW5xA"
+            },
+            { 
+                id: 12, 
+                title: "Black Widow", 
+                image: "https://image.tmdb.org/t/p/w500/qAZ0pzat24kLdO3o8ejmbLxyOac.jpg", 
+                type: "Movie",
+                description: "Natasha Romanoff confronts the darker parts of her ledger when a dangerous conspiracy with ties to her past arises.",
+                genres: ["Action"],
+                language: "English",
+                trailer: "ybji16r60fc"
+            }
+        ];
+        const continueContent = [
+            { 
+                id: 13, 
+                title: "Breaking Bad", 
+                image: "https://image.tmdb.org/t/p/w500/ggFHVNu6YYI5L9pCfOacjizRGt.jpg", 
+                type: "TV Show",
+                progress: 65,
+                description: "A high school chemistry teacher diagnosed with inoperable lung cancer turns to manufacturing and selling methamphetamine in order to secure his family's future.",
+                genres: ["Crime", "Drama"],
+                language: "English",
+                trailer: "HhesaQXLuRY"
+            },
+            { 
+                id: 14, 
+                title: "Interstellar", 
+                image: "https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg", 
+                type: "Movie",
+                progress: 30,
+                description: "A team of explorers travel through a wormhole in space in an attempt to ensure humanity's survival.",
+                genres: ["Sci-Fi", "Drama"],
+                language: "English",
+                trailer: "zSWdZVtXT7E"
+            },
+            { 
+                id: 15, 
+                title: "Peaky Blinders", 
+                image: "https://image.tmdb.org/t/p/w500/vUUqzWa2LnHIVqkaKVlVGkVcZIW.jpg", 
+                type: "TV Show",
+                progress: 80,
+                description: "A gangster family epic set in 1900s England, centering on a gang who sew razor blades in the peaks of their caps, and their fierce boss Tommy Shelby.",
+                genres: ["Crime", "Drama"],
+                language: "English",
+                trailer: "oVzU7jEYjXw"
+            },
+            { 
+                id: 16, 
+                title: "Inception", 
+                image: "https://image.tmdb.org/t/p/w500/9gk7adHYeDvHkCSEqAvQNLV5Uge.jpg", 
+                type: "Movie",
+                progress: 45,
+                description: "A thief who steals corporate secrets through the use of dream-sharing technology is given the inverse task of planting an idea into the mind of a C.E.O.",
+                genres: ["Sci-Fi", "Action"],
+                language: "English",
+                trailer: "YoHD9XEInc0"
+            },
+            { 
+                id: 17, 
+                title: "Dark", 
+                image: "https://image.tmdb.org/t/p/w500/5LoHuHWA4H8jElFlZDvsmU2n63b.jpg", 
+                type: "TV Show",
+                progress: 20,
+                description: "A family saga with a supernatural twist, set in a German town, where the disappearance of two young children exposes the relationships among four families.",
+                genres: ["Sci-Fi", "Thriller"],
+                language: "German",
+                trailer: "rrwycJ08JBY"
+            },
+            { 
+                id: 18, 
+                title: "The Social Network", 
+                image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQG_Qgmaws4n5t7XRPfXzY_hyY4waSNFvV-1A&s", 
+                type: "Movie",
+                progress: 10,
+                description: "As Harvard student Mark Zuckerberg creates the social networking site that would become known as Facebook, he is sued by the twins who claimed he stole their idea, and by the co-founder who was later squeezed out of the business.",
+                genres: ["Drama"],
+                language: "English",
+                trailer: "lB95KLmpLR4"
+            }
+        ];
+        const newContent = [
+            { 
+                id: 19, 
+                title: "House of the Dragon", 
+                image: "https://beam-images.warnermediacdn.com/BEAM_LWM_DELIVERABLES/c68e69d7-9317-428a-a615-cdf8fe5a2e06/bc9383a1-078e-482a-b453-859f787d07d7?host=wbd-images.prod-vod.h264.io&partner=beamcom&w=1024&w=1024", 
+                type: "TV Show",
+                description: "The story of the Targaryen civil war that took place about 200 years before events portrayed in 'Game of Thrones'.",
+                genres: ["Fantasy", "Drama"],
+                language: "English",
+                trailer: "DotnJ7tTA34"
+            },
+            { 
+                id: 20, 
+                title: "Top Gun: Maverick", 
+                image: "https://image.tmdb.org/t/p/w500/62HCnUTziyWcpDaBO2i1DX17ljH.jpg", 
+                type: "Movie",
+                description: "After thirty years, Maverick is still pushing the envelope as a top naval aviator, but must confront ghosts of his past when he leads TOP GUN's elite graduates on a mission that demands the ultimate sacrifice from those chosen to fly it.",
+                genres: ["Action", "Drama"],
+                language: "English",
+                trailer: "qSqVVswa420"
+            },
+            { 
+                id: 21, 
+                title: "The Sandman", 
+                image: "https://image.tmdb.org/t/p/w500/q54qEgagGOYCq5D1903eBVMNkbo.jpg", 
+                type: "TV Show",
+                description: "After years of imprisonment, Morpheus — the King of Dreams — journeys across different worlds to restore his power and reclaim the artifacts that were stolen from him.",
+                genres: ["Fantasy", "Horror"],
+                language: "English",
+                trailer: "5xX5VH9XJ1A"
+            },
+            { 
+                id: 22, 
+                title: "Bullet Train", 
+                image: "https://image.tmdb.org/t/p/w500/tVxDe01Zy3kZqaZRNiXFGDICdZk.jpg", 
+                type: "Movie",
+                description: "Five assassins aboard a fast-moving bullet train find out their missions have something in common.",
+                genres: ["Action", "Comedy"],
+                language: "English",
+                trailer: "0WVDLJ6j-jY"
+            },
+            { 
+                id: 23, 
+                title: "The Lord of the Rings: The Rings of Power", 
+                image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSAP0ywjfKq2rLn39d0_FPpZl1pqX-Ya4lbiQ&s", 
+                type: "TV Show",
+                description: "Set thousands of years before the events of The Hobbit and The Lord of the Rings, the series follows an ensemble cast of characters, both familiar and new, as they confront the long-feared re-emergence of evil to Middle-earth.",
+                genres: ["Fantasy", "Adventure"],
+                language: "English",
+                trailer: "T1waLmOf-1k"
+            },
+            { 
+                id: 24, 
+                title: "Nope", 
+                image: "https://image.tmdb.org/t/p/w500/AcKVlWaNVVVFQwro3nLXqPljcYA.jpg", 
+                type: "Movie",
+                description: "Residents in a lonely gulch of inland California bear witness to an uncanny and chilling discovery.",
+                genres: ["Horror", "Sci-Fi"],
+                language: "English",
+                trailer: "In8fUjgJG8k"
+            }
+        ];
+        
+        // User's list
+        let myList = [];
+        
+        // Current filters
+        let currentFilters = {
+            genre: null,
+            language: null
+        };
+        
+        // Search term
+        let searchTerm = '';
+        
+        // Get content by ID
+        function getContentById(id) {
+            const allContent = [...trendingContent, ...popularContent, ...continueContent, ...newContent];
+            return allContent.find(item => item.id === id);
+        }
+        
+        // Toggle item in my list
+        function toggleMyList(id) {
+            const index = myList.indexOf(id);
+            if (index === -1) {
+                // Add to list
+                myList.push(id);
+                updateMyListUI();
+                showNotification("Added to My List");
+            } else {
+                // Remove from list
+                myList.splice(index, 1);
+                updateMyListUI();
+                showNotification("Removed from My List");
+            }
+            
+            // Update modal button if modal is open
+            updateModalAddButton(id);
+        }
+        
+        // Update My List UI
+        function updateMyListUI() {
+            const myListContainer = document.getElementById('my-list-content');
+            
+            if (myList.length === 0) {
+                myListContainer.innerHTML = '<div class="flex-none w-48 h-72 bg-gray-800 rounded-lg flex items-center justify-center"><p class="text-gray-400">Your list is empty</p></div>';
+                return;
+            }
+            
+            myListContainer.innerHTML = '';
+            myList.forEach(id => {
+                const content = getContentById(id);
+                if (content) {
+                    const card = createContentCard(content);
+                    
+                    // Add remove button
+                    const removeBtn = document.createElement('button');
+                    removeBtn.className = 'absolute top-2 right-2 bg-red-600 text-white rounded-full w-8 h-8 flex items-center justify-center z-20';
+                    removeBtn.innerHTML = '<i class="fas fa-times"></i>';
+                    removeBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        toggleMyList(id);
+                    };
+                    
+                    card.appendChild(removeBtn);
+                    myListContainer.appendChild(card);
+                }
+            });
+        }
+        
+        // Update modal add button
+        function updateModalAddButton(id) {
+            const modalAddBtn = document.getElementById('modal-add-to-list');
+            if (modalAddBtn) {
+                if (myList.includes(id)) {
+                    modalAddBtn.classList.add('added-to-list');
+                    modalAddBtn.innerHTML = '<i class="fas fa-check mr-2"></i> In My List';
+                } else {
+                    modalAddBtn.classList.remove('added-to-list');
+                    modalAddBtn.innerHTML = '<i class="fas fa-plus mr-2"></i> My List';
+                }
+            }
+        }
+        
+        // Show notification
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.className = 'fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-2 rounded-lg shadow-lg z-50 fade-in';
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                setTimeout(() => {
+                    document.body.removeChild(notification);
+                }, 300);
+            }, 2000);
+        }
+        
+        // Function to create content card
+        function createContentCard(content, isContinue = false) {
+            const card = document.createElement('div');
+            card.className = 'flex-none w-48 h-72 content-card rounded overflow-hidden relative group fade-in';
+            
+            // Create image container
+            const imgContainer = document.createElement('div');
+            imgContainer.className = 'w-full h-4/5 image-container';
+            
+            const img = document.createElement('img');
+            img.src = content.image;
+            img.alt = content.title;
+            img.className = 'image-fade-in';
+            img.loading = 'lazy';
+            
+            // Add onerror handler for fallback image
+            img.onerror = function() {
+                this.src = `https://via.placeholder.com/300x450?text=${encodeURIComponent(content.title)}`;
+            };
+            
+            // Add event listener for image load
+            img.addEventListener('load', function() {
+                this.classList.add('loaded');
+            });
+            
+            imgContainer.appendChild(img);
+            card.appendChild(imgContainer);
+            
+            const overlay = document.createElement('div');
+            overlay.className = 'absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition';
+            
+            const info = document.createElement('div');
+            info.className = 'absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black to-transparent opacity-0 group-hover:opacity-100 transition';
+            
+            const title = document.createElement('h3');
+            title.className = 'font-semibold text-sm';
+            title.textContent = content.title;
+            
+            const type = document.createElement('p');
+            type.className = 'text-xs text-gray-300';
+            type.textContent = content.type;
+            
+            info.appendChild(title);
+            info.appendChild(type);
+            
+            card.appendChild(overlay);
+            card.appendChild(info);
+            
+            if (isContinue && content.progress) {
+                const progressBar = document.createElement('div');
+                progressBar.className = 'absolute bottom-0 left-0 right-0 h-1 bg-gray-600';
+                
+                const progress = document.createElement('div');
+                progress.className = 'h-full bg-red-600';
+                progress.style.width = `${content.progress}%`;
+                
+                progressBar.appendChild(progress);
+                card.appendChild(progressBar);
+            }
+            
+            // Add to list button
+            const addToListBtn = document.createElement('button');
+            addToListBtn.className = 'absolute top-2 right-2 bg-gray-800 bg-opacity-70 text-white rounded-full w-8 h-8 flex items-center justify-center z-20 hover:bg-opacity-100';
+            
+            if (myList.includes(content.id)) {
+                addToListBtn.classList.add('added-to-list');
+                addToListBtn.innerHTML = '<i class="fas fa-check"></i>';
+            } else {
+                addToListBtn.innerHTML = '<i class="fas fa-plus"></i>';
+            }
+            
+            addToListBtn.onclick = (e) => {
+                e.stopPropagation();
+                toggleMyList(content.id);
+            };
+            
+            card.appendChild(addToListBtn);
+            
+            // Add click handler to show modal
+            card.addEventListener('click', () => showMovieModal(content));
+            
+            return card;
+        }
+        
+        // Filter content based on current filters and search term
+        function filterContent(contentArray) {
+            return contentArray.filter(item => {
+                // Check genre filter
+                if (currentFilters.genre && !item.genres.includes(currentFilters.genre)) {
+                    return false;
+                }
+                
+                // Check language filter
+                if (currentFilters.language && item.language !== currentFilters.language) {
+                    return false;
+                }
+                
+                // Check search term
+                if (searchTerm) {
+                    const term = searchTerm.toLowerCase();
+                    const titleMatch = item.title.toLowerCase().includes(term);
+                    const descriptionMatch = item.description && item.description.toLowerCase().includes(term);
+                    const genreMatch = item.genres.some(genre => genre.toLowerCase().includes(term));
+                    const typeMatch = item.type.toLowerCase().includes(term);
+                    
+                    if (!titleMatch && !descriptionMatch && !genreMatch && !typeMatch) {
+                        return false;
+                    }
+                }
+                
+                return true;
+            });
+        }
+        
+        // Function to load content
+        function loadContent() {
+            const trendingContainer = document.getElementById('trending-content');
+            const popularContainer = document.getElementById('popular-content');
+            const continueContainer = document.getElementById('continue-content');
+            const newContainer = document.getElementById('new-content');
+            
+            // Clear loading skeletons
+            trendingContainer.innerHTML = '';
+            popularContainer.innerHTML = '';
+            continueContainer.innerHTML = '';
+            newContainer.innerHTML = '';
+            
+            // Filter content based on current filters and search term
+            const filteredTrending = filterContent(trendingContent);
+            const filteredPopular = filterContent(popularContent);
+            const filteredContinue = filterContent(continueContent);
+            const filteredNew = filterContent(newContent);
+            
+            // Load trending content
+            if (filteredTrending.length > 0) {
+                filteredTrending.forEach(content => {
+                    trendingContainer.appendChild(createContentCard(content));
+                });
+            } else {
+                trendingContainer.innerHTML = '<div class="flex items-center justify-center w-full h-72"><p class="text-gray-400">No content found for selected filters</p></div>';
+            }
+            
+            // Load popular content
+            if (filteredPopular.length > 0) {
+                filteredPopular.forEach(content => {
+                    popularContainer.appendChild(createContentCard(content));
+                });
+            } else {
+                popularContainer.innerHTML = '<div class="flex items-center justify-center w-full h-72"><p class="text-gray-400">No content found for selected filters</p></div>';
+            }
+            
+            // Load continue watching content
+            if (filteredContinue.length > 0) {
+                filteredContinue.forEach(content => {
+                    continueContainer.appendChild(createContentCard(content, true));
+                });
+            } else {
+                continueContainer.innerHTML = '<div class="flex items-center justify-center w-full h-72"><p class="text-gray-400">No content found for selected filters</p></div>';
+            }
+            
+            // Load new content
+            if (filteredNew.length > 0) {
+                filteredNew.forEach(content => {
+                    newContainer.appendChild(createContentCard(content));
+                });
+            } else {
+                newContainer.innerHTML = '<div class="flex items-center justify-center w-full h-72"><p class="text-gray-400">No content found for selected filters</p></div>';
+            }
+            
+            // Initialize My List UI
+            updateMyListUI();
+            
+            // Show/hide clear filters button
+            const clearFiltersBtn = document.getElementById('clear-filters');
+            if (currentFilters.genre || currentFilters.language || searchTerm) {
+                clearFiltersBtn.classList.remove('hidden');
+            } else {
+                clearFiltersBtn.classList.add('hidden');
+            }
+        }
+        
+        // Search functionality
+        document.getElementById('search-btn').addEventListener('click', function() {
+            const searchBar = document.getElementById('search-bar');
+            searchBar.classList.toggle('hidden');
+            
+            if (!searchBar.classList.contains('hidden')) {
+                document.getElementById('search-input').focus();
+            }
+        });
+        
+        // Search input functionality
+        const searchInput = document.getElementById('search-input');
+        const searchResults = document.getElementById('search-results');
+        
+        searchInput.addEventListener('input', function() {
+            const term = this.value.trim();
+            searchTerm = term;
+            
+            if (term.length > 0) {
+                // Show search results dropdown
+                searchResults.classList.remove('hidden');
+                
+                // Get all content
+                const allContent = [...trendingContent, ...popularContent, ...continueContent, ...newContent];
+                
+                // Filter content based on search term
+                const filteredContent = allContent.filter(item => {
+                    const searchLower = term.toLowerCase();
+                    return (
+                        item.title.toLowerCase().includes(searchLower) ||
+                        (item.description && item.description.toLowerCase().includes(searchLower)) ||
+                        item.genres.some(genre => genre.toLowerCase().includes(searchLower)) ||
+                        item.type.toLowerCase().includes(searchLower)
+                    );
+                });
+                
+                // Display search results
+                searchResults.innerHTML = '';
+                
+                if (filteredContent.length === 0) {
+                    const noResults = document.createElement('div');
+                    noResults.className = 'px-4 py-2 text-gray-400';
+                    noResults.textContent = 'No results found';
+                    searchResults.appendChild(noResults);
+                } else {
+                    // Limit to 5 results
+                    const limitedResults = filteredContent.slice(0, 5);
+                    
+                    limitedResults.forEach(content => {
+                        const resultItem = document.createElement('div');
+                        resultItem.className = 'flex items-center px-4 py-2 hover:bg-gray-700 cursor-pointer';
+                        
+                        const resultImg = document.createElement('img');
+                        resultImg.src = content.image;
+                        resultImg.alt = content.title;
+                        resultImg.className = 'w-10 h-14 object-cover mr-3';
+                        
+                        const resultInfo = document.createElement('div');
+                        resultInfo.className = 'flex-1';
+                        
+                        const resultTitle = document.createElement('div');
+                        resultTitle.className = 'font-medium';
+                        resultTitle.textContent = content.title;
+                        
+                        const resultType = document.createElement('div');
+                        resultType.className = 'text-xs text-gray-400';
+                        resultType.textContent = content.type;
+                        
+                        resultInfo.appendChild(resultTitle);
+                        resultInfo.appendChild(resultType);
+                        
+                        resultItem.appendChild(resultImg);
+                        resultItem.appendChild(resultInfo);
+                        
+                        resultItem.addEventListener('click', function() {
+                            showMovieModal(content);
+                            searchResults.classList.add('hidden');
+                            searchInput.value = '';
+                            searchTerm = '';
+                            loadContent();
+                        });
+                        
+                        searchResults.appendChild(resultItem);
+                    });
+                }
+            } else {
+                searchResults.classList.add('hidden');
+            }
+            
+            // Reload content with new search term
+            loadContent();
+        });
+        
+        // Hide search results when clicking outside
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('#search-bar') && !e.target.closest('#search-btn')) {
+                searchResults.classList.add('hidden');
+            }
+        });
+        
+        // Dropdown functionality
+        const dropdowns = document.querySelectorAll('.dropdown');
+        dropdowns.forEach(dropdown => {
+            const button = dropdown.querySelector('button');
+            const menu = dropdown.querySelector('.dropdown-menu');
+            
+            button.addEventListener('click', function() {
+                menu.classList.toggle('hidden');
+            });
+            
+            // Close when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!dropdown.contains(e.target)) {
+                    menu.classList.add('hidden');
+                }
+            });
+        });
+        
+        // Navbar scroll effect
+        window.addEventListener('scroll', function() {
+            const nav = document.querySelector('nav');
+            if (window.scrollY > 50) {
+                nav.classList.remove('bg-gradient-to-b', 'from-black', 'to-transparent');
+                nav.classList.add('bg-black');
+            } else {
+                nav.classList.add('bg-gradient-to-b', 'from-black', 'to-transparent');
+                nav.classList.remove('bg-black');
+            }
+        });
+        
+        // Show movie modal with details
+        function showMovieModal(content) {
+            const modal = document.getElementById('movie-modal');
+            const modalPoster = document.getElementById('modal-poster');
+            
+            modalPoster.src = content.image;
+            modalPoster.onerror = function() {
+                this.src = `https://via.placeholder.com/500x750?text=${encodeURIComponent(content.title)}`;
+            };
+            
+            document.getElementById('modal-title').textContent = content.title;
+            document.getElementById('modal-type').textContent = content.type;
+            document.getElementById('modal-description').textContent = content.description;
+            
+            // Update genres
+            const genresContainer = document.getElementById('modal-genres');
+            genresContainer.innerHTML = '';
+            content.genres.forEach(genre => {
+                const genreTag = document.createElement('span');
+                genreTag.className = 'px-3 py-1 bg-gray-800 rounded-full text-sm';
+                genreTag.textContent = genre;
+                genresContainer.appendChild(genreTag);
+            });
+            
+            // Update add to list button
+            updateModalAddButton(content.id);
+            
+            // Set up play button
+            const modalPlayBtn = document.getElementById('modal-play-btn');
+            modalPlayBtn.onclick = () => playTrailer(content.trailer, content.title);
+            
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            
+            // Add fade-in effect to modal image
+            modalPoster.addEventListener('load', function() {
+                this.classList.add('loaded');
+            });
+            
+            // Set up modal add to list button
+            const modalAddBtn = document.getElementById('modal-add-to-list');
+            modalAddBtn.onclick = () => toggleMyList(content.id);
+        }
+        
+        // Play trailer function
+        function playTrailer(trailerId, title) {
+            const trailerModal = document.getElementById('trailer-modal');
+            const trailerFrame = document.getElementById('trailer-frame');
+            const trailerTitle = document.getElementById('trailer-title');
+            
+            trailerTitle.textContent = title;
+            trailerFrame.src = `https://www.youtube.com/embed/${trailerId}?autoplay=1`;
+            
+            trailerModal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+        
+        // Close modal
+        document.getElementById('close-modal').addEventListener('click', function() {
+            document.getElementById('movie-modal').classList.add('hidden');
+            document.body.style.overflow = 'auto';
+        });
+        
+        // Close trailer modal
+        document.getElementById('close-trailer-modal').addEventListener('click', function() {
+            const trailerModal = document.getElementById('trailer-modal');
+            const trailerFrame = document.getElementById('trailer-frame');
+            
+            trailerFrame.src = '';
+            trailerModal.classList.add('hidden');
+            document.body.style.overflow = 'auto';
+        });
+        
+        // Close modals when clicking outside content
+        document.getElementById('movie-modal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                this.classList.add('hidden');
+                document.body.style.overflow = 'auto';
+            }
+        });
+        
+        document.getElementById('trailer-modal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                const trailerFrame = document.getElementById('trailer-frame');
+                trailerFrame.src = '';
+                this.classList.add('hidden');
+                document.body.style.overflow = 'auto';
+            }
+        });
+        
+        // Genre card click functionality
+        document.querySelectorAll('.genre-card').forEach(card => {
+            card.addEventListener('click', function(e) {
+                e.preventDefault();
+                
+                const genre = this.getAttribute('data-genre');
+                
+                // Toggle active state
+                this.classList.toggle('active-filter');
+                
+                // Update filter
+                if (currentFilters.genre === genre) {
+                    currentFilters.genre = null;
+                } else {
+                    // Remove active class from all other genre cards
+                    document.querySelectorAll('.genre-card').forEach(c => {
+                        if (c !== this) {
+                            c.classList.remove('active-filter');
+                        }
+                    });
+                    currentFilters.genre = genre;
+                }
+                
+                // Reload content with new filters
+                loadContent();
+            });
+        });
+        
+        // Language tag click functionality
+        document.querySelectorAll('.language-tag').forEach(tag => {
+            tag.addEventListener('click', function(e) {
+                e.preventDefault();
+                
+                const language = this.getAttribute('data-language');
+                
+                // Toggle active state
+                this.classList.toggle('active-language');
+                
+                // Update filter
+                if (currentFilters.language === language) {
+                    currentFilters.language = null;
+                } else {
+                    // Remove active class from all other language tags
+                    document.querySelectorAll('.language-tag').forEach(t => {
+                        if (t !== this) {
+                            t.classList.remove('active-language');
+                        }
+                    });
+                    currentFilters.language = language;
+                }
+                
+                // Reload content with new filters
+                loadContent();
+            });
+        });
+        
+        // Clear filters functionality
+        document.getElementById('clear-filters').addEventListener('click', function() {
+            // Reset filters
+            currentFilters = {
+                genre: null,
+                language: null
+            };
+            
+            // Clear search term
+            searchTerm = '';
+            document.getElementById('search-input').value = '';
+            document.getElementById('search-results').classList.add('hidden');
+            
+            // Remove active classes
+            document.querySelectorAll('.genre-card').forEach(card => {
+                card.classList.remove('active-filter');
+            });
+            
+            document.querySelectorAll('.language-tag').forEach(tag => {
+                tag.classList.remove('active-language');
+            });
+            
+            // Reload content
+            loadContent();
+        });
+        
+        // Simulate content loading
+        setTimeout(loadContent, 1500);
+    </script>
+</body>
+</html>
